@@ -1,0 +1,2003 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KINGDOM: LAST SURVIVOR</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --gold: #D4AF37;
+      --gold-bright: #FDE047;
+      --crimson: #DC2626;
+      --obsidian: #09090B;
+      --charcoal: #141418;
+    }
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      touch-action: none;
+      background-color: #050507;
+      font-family: 'Inter', sans-serif;
+      color: #F4F4F5;
+    }
+    .font-royal {
+      font-family: 'Cinzel', serif;
+    }
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0c0c0f;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D4AF37;
+      border-radius: 3px;
+    }
+    .royal-panel {
+      background: linear-gradient(145deg, rgba(16, 16, 22, 0.9), rgba(8, 8, 12, 0.95));
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(212, 175, 55, 0.2);
+      backdrop-filter: blur(8px);
+    }
+    .royal-btn {
+      background: linear-gradient(180deg, #D4AF37 0%, #9A7B1C 100%);
+      color: #09090B;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      border: 1px solid #FDE047;
+      box-shadow: 0 4px 20px rgba(212, 175, 55, 0.35);
+      transition: all 0.18s ease;
+    }
+    .royal-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px rgba(212, 175, 55, 0.6);
+      filter: brightness(1.08);
+    }
+    .royal-btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+    .royal-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .crimson-vignette {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      box-shadow: inset 0 0 110px rgba(220, 38, 38, 0);
+      transition: box-shadow 0.2s ease;
+      z-index: 15;
+    }
+    .damage-flash {
+      box-shadow: inset 0 0 130px rgba(220, 38, 38, 0.78) !important;
+    }
+    @keyframes pulseGold {
+      0%, 100% { text-shadow: 0 0 12px rgba(212, 175, 55, 0.4); }
+      50% { text-shadow: 0 0 24px rgba(212, 175, 55, 0.85); }
+    }
+    .gold-glow {
+      animation: pulseGold 3s infinite ease-in-out;
+    }
+    .floating-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+    #joystick-base {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      border-radius: 9999px;
+      background: rgba(12, 12, 18, 0.65);
+      border: 2px solid rgba(212, 175, 55, 0.45);
+      touch-action: none;
+    }
+    #joystick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 46px;
+      height: 46px;
+      margin-left: -23px;
+      margin-top: -23px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 35% 35%, #FDE047, #D4AF37 70%, #856404);
+      border: 2px solid #fffbeb;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D Viewport -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Damage Vignette -->
+  <div id="damage-vignette" class="crimson-vignette"></div>
+
+  <!-- 2D Overlay Layer for Zombie Health Bars & Floating Damage Numbers -->
+  <div id="world-ui-layer" class="fixed inset-0 pointer-events-none overflow-hidden z-10"></div>
+
+  <!-- ==================== IN-GAME HUD ==================== -->
+  <div id="hud" class="hidden fixed inset-0 pointer-events-none z-20 p-2.5 sm:p-5 flex flex-col justify-between">
+    <!-- TOP BAR -->
+    <div class="flex items-start justify-between gap-2 sm:gap-3">
+      <!-- Top-Left: King Status -->
+      <div class="royal-panel rounded-xl p-2.5 sm:p-4 w-52 sm:w-80 pointer-events-auto">
+        <div class="flex items-center justify-between mb-1">
+          <div class="flex items-center gap-1.5 sm:gap-2">
+            <span class="inline-flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300 font-royal font-bold text-xs sm:text-sm" id="hud-level">1</span>
+            <div>
+              <div class="font-royal text-[11px] sm:text-sm font-bold tracking-wider text-amber-300 leading-tight">SOVEREIGN KING</div>
+              <div class="text-[9px] sm:text-[10px] text-zinc-400 uppercase tracking-widest" id="hud-rank">Exiled Monarch</div>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-[11px] sm:text-xs font-bold text-amber-400 flex items-center justify-end gap-1">
+              <span>👑</span> <span id="hud-coins">0</span>
+            </div>
+            <div class="text-[10px] sm:text-[11px] text-zinc-400">Kills: <span id="hud-kills" class="text-white font-semibold">0</span></div>
+          </div>
+        </div>
+
+        <!-- HP Bar -->
+        <div class="mb-1">
+          <div class="flex justify-between text-[10px] sm:text-[11px] font-semibold mb-0.5">
+            <span class="text-red-400">VITALITY</span>
+            <span id="hud-hp-text" class="text-zinc-200">150 / 150</span>
+          </div>
+          <div class="w-full h-2 sm:h-2.5 bg-zinc-900 rounded-full overflow-hidden border border-zinc-700/80">
+            <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-red-700 via-red-500 to-rose-400 transition-all duration-150" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <!-- Stamina Bar -->
+        <div class="mb-1">
+          <div class="flex justify-between text-[9px] sm:text-[10px] font-semibold mb-0.5">
+            <span class="text-sky-400">STAMINA</span>
+            <span id="hud-stam-text" class="text-zinc-400">100%</span>
+          </div>
+          <div class="w-full h-1.5 bg-zinc-900 rounded-full overflow-hidden">
+            <div id="hud-stam-bar" class="h-full bg-gradient-to-r from-sky-600 to-cyan-300 transition-all duration-75" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <!-- XP Bar -->
+        <div>
+          <div class="flex justify-between text-[9px] sm:text-[10px] text-amber-300/80 mb-0.5">
+            <span>ROYAL XP</span>
+            <span id="hud-xp-text">0 / 100 XP</span>
+          </div>
+          <div class="w-full h-1 bg-zinc-900 rounded-full overflow-hidden">
+            <div id="hud-xp-bar" class="h-full bg-amber-400 transition-all duration-200" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top-Center: Wave, Zone & Mission Tracker -->
+      <div class="hidden md:flex flex-col items-center gap-2">
+        <div class="royal-panel rounded-xl px-5 py-2.5 text-center min-w-[260px]">
+          <div class="flex items-center justify-center gap-3">
+            <span class="text-xs font-bold uppercase tracking-widest text-red-400">WAVE <span id="hud-wave" class="text-white text-sm">1</span></span>
+            <span class="text-zinc-600">•</span>
+            <span class="text-xs font-royal font-bold uppercase tracking-wider text-amber-300" id="hud-zone">ROYAL CASTLE</span>
+          </div>
+          <div class="text-[11px] text-zinc-400 mt-0.5" id="hud-enemies-left">Hostiles Remaining: 6</div>
+        </div>
+
+        <div class="royal-panel rounded-lg px-4 py-2 max-w-sm text-center border-amber-500/30">
+          <div class="text-[10px] font-bold uppercase tracking-widest text-amber-400">⚔️ ACTIVE DECREE</div>
+          <div class="text-xs text-zinc-200 font-medium mt-0.5" id="hud-mission-text">Purge the Castle (0 / 6)</div>
+        </div>
+      </div>
+
+      <!-- Top-Right: Radar Mini-Map & Quick Controls -->
+      <div class="flex flex-col items-end gap-1.5 sm:gap-2 pointer-events-auto">
+        <div class="royal-panel rounded-xl p-1.5 sm:p-2 flex flex-col items-center">
+          <div class="relative w-24 h-24 sm:w-36 sm:h-36 rounded-lg overflow-hidden border border-amber-500/40 bg-zinc-950">
+            <canvas id="minimap-canvas" width="150" height="150" class="w-full h-full"></canvas>
+            <div class="absolute bottom-1 left-1.5 text-[8px] sm:text-[9px] font-bold text-amber-300/90 tracking-wider bg-black/60 px-1 rounded">RADAR</div>
+          </div>
+          <div class="flex items-center gap-1 mt-1.5 sm:mt-2 w-full justify-between">
+            <button id="btn-open-map" class="flex-1 text-[9px] sm:text-[10px] font-bold py-1 sm:py-1.5 px-1.5 sm:px-2 rounded bg-zinc-900 hover:bg-amber-500/20 border border-amber-500/40 text-amber-300 transition" title="Map & Armory (M)">
+              🗺️ ARMORY [M]
+            </button>
+            <button id="btn-audio-toggle" class="text-[10px] sm:text-xs py-1 sm:py-1.5 px-1.5 sm:px-2 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200" title="Toggle Audio">
+              🔊
+            </button>
+            <button id="btn-pause" class="text-[10px] sm:text-xs py-1 sm:py-1.5 px-1.5 sm:px-2 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200" title="Pause (ESC)">
+              ⏸
+            </button>
+          </div>
+        </div>
+
+        <!-- Mobile Wave/Zone Pill -->
+        <div class="flex md:hidden royal-panel rounded-lg px-2.5 py-1 text-[10px] font-bold text-amber-300 gap-2">
+          <span>W<span id="hud-wave-mob">1</span></span>
+          <span>•</span>
+          <span id="hud-zone-mob" class="truncate max-w-[95px]">ROYAL CASTLE</span>
+        </div>
+
+        <!-- Auto-Lock Target Indicator -->
+        <div id="hud-target-box" class="hidden sm:block royal-panel rounded-lg px-3 py-1.5 text-right opacity-0 transition-opacity duration-150">
+          <div class="text-[9px] font-bold uppercase tracking-widest text-amber-400">🎯 ROYAL LOCK-ON</div>
+          <div class="text-xs font-bold text-white" id="hud-target-name">Risen Peasant</div>
+          <div class="text-[10px] text-red-400" id="hud-target-hp">HP: 65 / 65</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CENTER BOSS BANNER -->
+    <div id="boss-banner" class="hidden self-center royal-panel border-red-600/80 rounded-xl px-5 py-2.5 text-center max-w-md">
+      <div class="text-[10px] sm:text-xs font-bold tracking-widest text-red-500 uppercase">⚠️ BOSS AWAKENED ⚠️</div>
+      <div class="font-royal text-sm sm:text-xl font-black text-amber-300 tracking-wider" id="boss-name">LORD MALAKOR, UNDEAD USURPER</div>
+      <div class="w-full h-2 sm:h-2.5 bg-zinc-950 rounded-full overflow-hidden border border-red-500/60 mt-1.5">
+        <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-red-800 via-red-500 to-amber-500 transition-all duration-150" style="width: 100%"></div>
+      </div>
+    </div>
+
+    <!-- BOTTOM AREA: Mobile Touch Controls + Weapon Slots + Ammo -->
+    <div class="flex flex-col gap-2">
+      <!-- Mobile Touch Joysticks & Action Buttons -->
+      <div id="mobile-controls" class="flex lg:hidden items-end justify-between w-full px-1 pb-1 pointer-events-none">
+        <!-- Virtual Joystick -->
+        <div id="joystick-base" class="pointer-events-auto">
+          <div id="joystick-knob"></div>
+        </div>
+
+        <!-- Right Touch Buttons -->
+        <div class="flex flex-col items-end gap-2 pointer-events-auto">
+          <div class="flex gap-2">
+            <button id="mob-sprint" class="px-3 py-2 rounded-xl royal-panel text-sky-300 font-bold text-[10px] active:bg-sky-500/30">SPRINT</button>
+            <button id="mob-jump" class="px-3 py-2 rounded-xl royal-panel text-amber-300 font-bold text-[10px] active:bg-amber-500/30">JUMP</button>
+            <button id="mob-reload" class="px-3 py-2 rounded-xl royal-panel text-amber-300 font-bold text-[10px] active:bg-amber-500/30">RELOAD</button>
+          </div>
+          <button id="mob-fire" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-red-600 to-red-800 border-2 border-amber-300 text-white font-black text-xs sm:text-sm shadow-xl active:scale-95">
+            FIRE
+          </button>
+        </div>
+      </div>
+
+      <!-- Weapon Selector Slots + Ammo Readout -->
+      <div class="flex flex-col sm:flex-row items-center sm:items-end justify-between gap-2 sm:gap-3">
+        <div class="royal-panel rounded-xl p-1.5 sm:p-2 flex items-center gap-1 sm:gap-1.5 overflow-x-auto max-w-full pointer-events-auto" id="hud-weapon-slots"></div>
+
+        <div class="royal-panel rounded-xl p-2.5 sm:p-4 w-full sm:w-72 pointer-events-auto">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-[9px] sm:text-[10px] uppercase tracking-widest text-amber-400 font-bold">EQUIPPED RELIC</div>
+              <div class="font-royal text-xs sm:text-base font-bold text-white" id="hud-weapon-name">Royal Vanguard Rifle</div>
+            </div>
+            <div class="text-right">
+              <span id="hud-ammo-cur" class="text-xl sm:text-3xl font-black text-amber-300">32</span>
+              <span class="text-xs text-zinc-400 font-semibold">/ <span id="hud-ammo-max">32</span></span>
+            </div>
+          </div>
+          <div class="mt-1.5 sm:mt-2">
+            <div class="flex justify-between text-[9px] sm:text-[10px] mb-0.5">
+              <span id="hud-reload-status" class="text-zinc-400 font-semibold">READY [R to Reload]</span>
+              <span class="text-amber-300/80">[1-6] Switch</span>
+            </div>
+            <div class="w-full h-1.5 bg-zinc-900 rounded-full overflow-hidden">
+              <div id="hud-ammo-bar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-75" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== START MENU OVERLAY ==================== -->
+  <div id="start-screen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-gradient-to-b from-black/75 via-black/50 to-black/85">
+    <div class="royal-panel rounded-2xl max-w-2xl w-full p-6 sm:p-10 text-center border-amber-400/50">
+      <div class="inline-block px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-bold tracking-widest uppercase mb-3">
+        DARK FANTASY 3D TACTICAL SURVIVAL • MOBILE & DESKTOP
+      </div>
+      <h1 class="font-royal text-4xl sm:text-6xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-b from-amber-200 via-amber-400 to-amber-700 gold-glow">
+        KINGDOM
+      </h1>
+      <h2 class="font-royal text-lg sm:text-2xl font-bold tracking-[0.28em] text-red-500 mt-1 mb-4">
+        LAST SURVIVOR
+      </h2>
+      <p class="text-zinc-300 text-xs sm:text-base max-w-xl mx-auto leading-relaxed mb-6">
+        Reclaim your fallen realm with <strong>6 royal firearms</strong>, instant map fast-travel, and 1,500 starting treasury coins to unlock heavy artillery right away.
+      </p>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-left mb-7">
+        <div class="bg-zinc-950/80 border border-zinc-800 rounded-lg p-2.5">
+          <div class="text-amber-400 font-bold text-xs">WASD / JOYSTICK</div>
+          <div class="text-zinc-400 text-[11px]">Move the King</div>
+        </div>
+        <div class="bg-zinc-950/80 border border-zinc-800 rounded-lg p-2.5">
+          <div class="text-amber-400 font-bold text-xs">DRAG / MOUSE + FIRE</div>
+          <div class="text-zinc-400 text-[11px]">Aim & Auto-Lock</div>
+        </div>
+        <div class="bg-zinc-950/80 border border-zinc-800 rounded-lg p-2.5">
+          <div class="text-amber-400 font-bold text-xs">SHIFT / SPACE</div>
+          <div class="text-zinc-400 text-[11px]">Sprint / Jump</div>
+        </div>
+        <div class="bg-zinc-950/80 border border-zinc-800 rounded-lg p-2.5">
+          <div class="text-amber-400 font-bold text-xs">R / 1-6 / M</div>
+          <div class="text-zinc-400 text-[11px]">Reload / 6 Guns / Armory</div>
+        </div>
+      </div>
+
+      <button id="btn-start-game" class="royal-btn rounded-xl px-10 py-4 text-base sm:text-lg uppercase cursor-pointer">
+        ⚔️ ENTER THE KINGDOM
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== INTERACTIVE MAP & ARMORY MODAL ==================== -->
+  <div id="map-armory-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md">
+    <div class="royal-panel rounded-2xl max-w-5xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-4 sm:px-5 py-3.5 sm:py-4 border-b border-amber-500/30 bg-zinc-950/60">
+        <div>
+          <h3 class="font-royal text-lg sm:text-2xl font-bold text-amber-300">ROYAL WAR TABLE & ARMORY</h3>
+          <p class="text-[11px] sm:text-xs text-zinc-400">Fast-travel across Kingdom Zones, unlock 6 weapons, and upgrade attributes.</p>
+        </div>
+        <div class="flex items-center gap-2 sm:gap-4">
+          <div class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-300 font-bold text-xs sm:text-sm">
+            👑 <span id="modal-coins">0</span>
+          </div>
+          <button id="btn-close-modal" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-red-600 text-white font-bold text-xs sm:text-sm transition">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 p-4 sm:p-5 overflow-y-auto">
+        <div class="lg:col-span-5 flex flex-col gap-3">
+          <div class="text-xs font-bold uppercase tracking-widest text-amber-400">🗺️ KINGDOM TERRITORIES (TAP TO DEPLOY)</div>
+          <div id="zone-list" class="space-y-2.5"></div>
+        </div>
+
+        <div class="lg:col-span-7 flex flex-col gap-4">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-widest text-amber-400 mb-2">🔫 ROYAL ARSENAL (6 WEAPONS)</div>
+            <div id="armory-weapons-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+          </div>
+
+          <div>
+            <div class="text-xs font-bold uppercase tracking-widest text-amber-400 mb-2">🛡️ SOVEREIGN UPGRADES</div>
+            <div id="armory-upgrades-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PAUSE MENU ==================== -->
+  <div id="pause-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="royal-panel rounded-2xl max-w-md w-full p-7 text-center">
+      <h2 class="font-royal text-3xl font-black text-amber-300 mb-2">GAME PAUSED</h2>
+      <p class="text-zinc-400 text-sm mb-6">The undead horde awaits your return, Your Majesty.</p>
+      <div class="flex flex-col gap-3">
+        <button id="btn-resume" class="royal-btn rounded-xl py-3 text-sm uppercase">RESUME BATTLE</button>
+        <button id="btn-pause-armory" class="py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-amber-500/40 text-amber-300 font-bold text-sm transition">OPEN MAP & ARMORY</button>
+        <button id="btn-restart-pause" class="py-3 rounded-xl bg-zinc-900 hover:bg-red-900/50 border border-zinc-700 text-zinc-300 font-bold text-sm transition">RESTART CAMPAIGN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GAME OVER SCREEN ==================== -->
+  <div id="gameover-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="royal-panel border-red-600/60 rounded-2xl max-w-lg w-full p-8 text-center">
+      <div class="text-xs font-bold tracking-widest text-red-500 uppercase mb-1">THE CROWN HAS FALLEN</div>
+      <h2 class="font-royal text-4xl font-black text-white mb-2">KINGDOM LOST</h2>
+      <p class="text-zinc-400 text-sm mb-6">You fought valiantly until the last breath, Sovereign.</p>
+
+      <div class="grid grid-cols-2 gap-3 mb-7 text-left">
+        <div class="bg-zinc-950/90 border border-zinc-800 rounded-xl p-3">
+          <div class="text-[11px] text-zinc-400 uppercase">Waves Survived</div>
+          <div class="text-xl font-black text-amber-300" id="go-wave">1</div>
+        </div>
+        <div class="bg-zinc-950/90 border border-zinc-800 rounded-xl p-3">
+          <div class="text-[11px] text-zinc-400 uppercase">Undead Slain</div>
+          <div class="text-xl font-black text-red-400" id="go-kills">0</div>
+        </div>
+        <div class="bg-zinc-950/90 border border-zinc-800 rounded-xl p-3">
+          <div class="text-[11px] text-zinc-400 uppercase">Royal Headshots</div>
+          <div class="text-xl font-black text-yellow-300" id="go-headshots">0</div>
+        </div>
+        <div class="bg-zinc-950/90 border border-zinc-800 rounded-xl p-3">
+          <div class="text-[11px] text-zinc-400 uppercase">Sovereign Level</div>
+          <div class="text-xl font-black text-emerald-400" id="go-level">1</div>
+        </div>
+      </div>
+
+      <button id="btn-play-again" class="royal-btn rounded-xl w-full py-4 text-base uppercase">
+        👑 RISE AGAIN
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast Notification Banner -->
+  <div id="toast-banner" class="fixed top-20 sm:top-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300">
+    <div class="royal-panel border-amber-400 px-5 py-2.5 rounded-full text-amber-200 font-royal font-bold text-xs sm:text-sm tracking-wider shadow-2xl" id="toast-text">
+      LEVEL UP!
+    </div>
+  </div>
+
+  <!-- Three.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <script>
+    // ==================== 1. PROCEDURAL WEB AUDIO ENGINE ====================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+      playGunshot(weaponId) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = weaponId === 'rail' ? 'sawtooth' : weaponId === 'frost' ? 'sine' : 'triangle';
+
+        const freqMap = { rifle: 280, shotgun: 140, rail: 540, gatling: 230, frost: 680, dragon: 115 };
+        osc.frequency.setValueAtTime(freqMap[weaponId] || 260, now);
+        osc.frequency.exponentialRampToValueAtTime(36, now + 0.15);
+
+        gain.gain.setValueAtTime(weaponId === 'gatling' ? 0.15 : 0.23, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.16);
+
+        const bufferSize = Math.floor(this.ctx.sampleRate * 0.12);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = weaponId === 'dragon' ? 650 : 1600;
+
+        const nGain = this.ctx.createGain();
+        nGain.gain.setValueAtTime(weaponId === 'shotgun' || weaponId === 'dragon' ? 0.3 : 0.18, now);
+        nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+        noise.connect(filter);
+        filter.connect(nGain);
+        nGain.connect(this.ctx.destination);
+        noise.start(now);
+      }
+      playHit(isHeadshot) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(isHeadshot ? 1250 : 620, now);
+        osc.frequency.exponentialRampToValueAtTime(isHeadshot ? 1850 : 300, now + 0.08);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      }
+      playReload() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [0, 0.18].forEach((offset, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(idx === 0 ? 480 : 760, now + offset);
+          gain.gain.setValueAtTime(0.09, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.06);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.06);
+        });
+      }
+      playPlayerHurt() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(130, now);
+        osc.frequency.linearRampToValueAtTime(55, now + 0.25);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      }
+      playLevelUp() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [440, 554.37, 659.25, 880].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + i * 0.09);
+          gain.gain.setValueAtTime(0.15, now + i * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.35);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + i * 0.09);
+          osc.stop(now + i * 0.09 + 0.35);
+        });
+      }
+    }
+    const sound = new SoundEngine();
+
+    // ==================== 2. GAME DATA & CONFIG (6 WEAPONS) ====================
+    const WEAPONS = [
+      {
+        id: 'rifle',
+        key: '1',
+        name: 'Royal Vanguard Rifle',
+        shortName: 'Vanguard AR',
+        damage: 30,
+        headshotMult: 2.1,
+        fireRate: 0.13,
+        magSize: 36,
+        reloadTime: 1.15,
+        bulletSpeed: 100,
+        spread: 0.02,
+        pellets: 1,
+        color: 0xFDE047,
+        cost: 0,
+        unlocked: true,
+        desc: 'Balanced royal assault carbine.'
+      },
+      {
+        id: 'shotgun',
+        key: '2',
+        name: 'Crownslayer Shotgun',
+        shortName: 'Crownslayer',
+        damage: 25,
+        headshotMult: 1.8,
+        fireRate: 0.62,
+        magSize: 10,
+        reloadTime: 1.4,
+        bulletSpeed: 85,
+        spread: 0.15,
+        pellets: 7,
+        color: 0xFB923C,
+        cost: 100,
+        unlocked: false,
+        desc: '7-pellet scattergun for close hordes.'
+      },
+      {
+        id: 'rail',
+        key: '3',
+        name: 'Obsidian Rail-Carbine',
+        shortName: 'Rail-Carbine',
+        damage: 95,
+        headshotMult: 2.7,
+        fireRate: 0.45,
+        magSize: 16,
+        reloadTime: 1.25,
+        bulletSpeed: 155,
+        spread: 0.004,
+        pellets: 1,
+        color: 0x38BDF8,
+        cost: 150,
+        unlocked: false,
+        desc: 'High-velocity piercing energy bolt.'
+      },
+      {
+        id: 'gatling',
+        key: '4',
+        name: 'Sunfire Heavy Gatling',
+        shortName: 'Sunfire HMG',
+        damage: 26,
+        headshotMult: 1.9,
+        fireRate: 0.07,
+        magSize: 110,
+        reloadTime: 1.9,
+        bulletSpeed: 105,
+        spread: 0.05,
+        pellets: 1,
+        color: 0xF43F5E,
+        cost: 220,
+        unlocked: false,
+        desc: 'Rapid rotary cannon with huge magazine.'
+      },
+      {
+        id: 'frost',
+        key: '5',
+        name: 'Frostbane Cryo-Cannon',
+        shortName: 'Frostbane',
+        damage: 42,
+        headshotMult: 2.2,
+        fireRate: 0.24,
+        magSize: 28,
+        reloadTime: 1.35,
+        bulletSpeed: 92,
+        spread: 0.04,
+        pellets: 3,
+        color: 0x67E8F9,
+        cost: 280,
+        unlocked: false,
+        desc: 'Triple glacial shards that chill & shred.'
+      },
+      {
+        id: 'dragon',
+        key: '6',
+        name: 'Dragonbreath Hellfire',
+        shortName: 'Hellfire',
+        damage: 34,
+        headshotMult: 2.0,
+        fireRate: 0.18,
+        magSize: 45,
+        reloadTime: 1.6,
+        bulletSpeed: 75,
+        spread: 0.18,
+        pellets: 5,
+        color: 0xFF5500,
+        cost: 350,
+        unlocked: false,
+        desc: '5-way blazing ember spray.'
+      }
+    ];
+
+    const UPGRADES = [
+      { id: 'hp', name: 'Royal Plate Armor', desc: '+40 Max Vitality & Heal', cost: 100, level: 1, maxLevel: 8 },
+      { id: 'speed', name: 'Sovereign Stride', desc: '+12% Move & Sprint Speed', cost: 120, level: 1, maxLevel: 6 },
+      { id: 'damage', name: 'Consecrated Rounds', desc: '+18% All Weapon Damage', cost: 140, level: 1, maxLevel: 8 },
+      { id: 'radar', name: 'Crown Sight Range', desc: '+25% Auto-Lock & Radar Range', cost: 110, level: 1, maxLevel: 6 }
+    ];
+
+    const ZONES = [
+      { id: 'castle', name: 'ROYAL CASTLE', x: 0, z: 0, radius: 38, color: '#D4AF37', desc: 'Ruined citadel courtyard & throne steps.' },
+      { id: 'forest', name: 'CURSED FOREST', x: -68, z: -55, radius: 42, color: '#22C55E', desc: 'Dense deadwood woods shrouded in mist.' },
+      { id: 'city', name: 'ABANDONED CITY', x: 68, z: -50, radius: 42, color: '#94A3B8', desc: 'Burned medieval village cottages & alleys.' },
+      { id: 'lab', name: 'ZOMBIE LABORATORY', x: -65, z: 62, radius: 38, color: '#10B981', desc: 'Alchemical plague vats & bio-crystals.' },
+      { id: 'arena', name: 'BOSS ARENA', x: 68, z: 62, radius: 42, color: '#EF4444', desc: 'Coliseum of the Undead Usurper.' }
+    ];
+
+    const ZOMBIE_TYPES = {
+      normal: {
+        name: 'Risen Peasant', hp: 65, speed: 4.3, damage: 11, attackRange: 2.1, attackCooldown: 1.25,
+        scale: 1.0, skinColor: 0x556B52, clothColor: 0x2E2A27, eyeColor: 0xFACC15, xp: 25, coins: 20, radarColor: '#ef4444'
+      },
+      runner: {
+        name: 'Crimson Stalker', hp: 45, speed: 7.8, damage: 9, attackRange: 1.9, attackCooldown: 0.9,
+        scale: 0.94, skinColor: 0x7F3F3F, clothColor: 0x18181B, eyeColor: 0xFF2222, xp: 35, coins: 28, radarColor: '#fb923c'
+      },
+      giant: {
+        name: 'Ironclad Brute', hp: 230, speed: 3.1, damage: 24, attackRange: 2.7, attackCooldown: 1.6,
+        scale: 1.48, skinColor: 0x475569, clothColor: 0x1E293B, eyeColor: 0xF97316, xp: 75, coins: 55, radarColor: '#a855f7'
+      },
+      mutant: {
+        name: 'Blight Abomination', hp: 130, speed: 5.3, damage: 17, attackRange: 2.3, attackCooldown: 1.15,
+        scale: 1.18, skinColor: 0x2F5E41, clothColor: 0x143322, eyeColor: 0x4ADE80, xp: 60, coins: 45, radarColor: '#22c55e'
+      },
+      boss: {
+        name: 'LORD MALAKOR, UNDEAD USURPER', hp: 1050, speed: 4.4, damage: 32, attackRange: 3.4, attackCooldown: 1.45,
+        scale: 2.05, skinColor: 0x3B1D36, clothColor: 0x450A0A, eyeColor: 0xFF0044, xp: 350, coins: 300, radarColor: '#fde047'
+      }
+    };
+
+    // ==================== 3. GLOBAL GAME STATE ====================
+    const state = {
+      status: 'MENU',
+      wave: 1,
+      kills: 0,
+      headshots: 0,
+      coins: 1500, // Generous starting coins so player can unlock lots of weapons immediately
+      xp: 0,
+      xpToNext: 100,
+      level: 1,
+      currentZone: ZONES[0],
+      mission: { text: 'Purge the Castle (0 / 6)', current: 0, target: 6, type: 'wave_kills' },
+      player: {
+        pos: new THREE.Vector3(0, 0, 8),
+        vel: new THREE.Vector3(0, 0, 0),
+        onGround: true,
+        hp: 160,
+        maxHp: 160,
+        stamina: 100,
+        maxStamina: 100,
+        baseSpeed: 9.5,
+        damageMult: 1.0,
+        detectRange: 38,
+        bodyYaw: 0,
+        weaponIdx: 0,
+        ammo: WEAPONS.map(w => w.magSize),
+        reloading: false,
+        reloadTimer: 0,
+        fireCooldown: 0,
+        walkCycle: 0,
+        invulnTimer: 0
+      },
+      lockedEnemy: null,
+      mouseNDC: new THREE.Vector2(0, 0),
+      aimWorldPoint: new THREE.Vector3(0, 1, 0),
+      keys: {},
+      mouseDown: false,
+      mobileFiring: false,
+      mobileSprinting: false,
+      joystickVec: { x: 0, y: 0 },
+      cameraShake: 0,
+      screenTime: 0
+    };
+
+    // ==================== 4. THREE.JS SCENE, CAMERA & LIGHTING ====================
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x090b12);
+    scene.fog = new THREE.FogExp2(0x0b0e17, 0.011);
+
+    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.2, 260);
+    const cameraOffset = new THREE.Vector3(0, 11.5, 13.5);
+
+    // Lighting
+    const hemiLight = new THREE.HemisphereLight(0x6b7db3, 0x1f1d1a, 0.9);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffe6b3, 1.5);
+    dirLight.position.set(35, 55, 30);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    dirLight.shadow.camera.near = 5;
+    dirLight.shadow.camera.far = 160;
+    const d = 65;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    scene.add(dirLight);
+    scene.add(dirLight.target);
+
+    // ==================== 5. WORLD & ENVIRONMENT ====================
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+    const obstacles = []; // { x, z, radius }
+
+    function buildWorld() {
+      while (worldGroup.children.length > 0) {
+        worldGroup.remove(worldGroup.children[0]);
+      }
+      obstacles.length = 0;
+
+      // Ground
+      const groundGeo = new THREE.PlaneGeometry(260, 260);
+      const groundMat = new THREE.MeshStandardMaterial({ color: 0x1a1d24, roughness: 0.9, metalness: 0.1 });
+      const ground = new THREE.Mesh(groundGeo, groundMat);
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      worldGroup.add(ground);
+
+      // Zone floor discs & landmarks
+      ZONES.forEach(z => {
+        const disc = new THREE.Mesh(
+          new THREE.RingGeometry(z.radius - 1.2, z.radius, 40),
+          new THREE.MeshBasicMaterial({ color: z.color, side: THREE.DoubleSide, transparent: true, opacity: 0.35 })
+        );
+        disc.rotation.x = -Math.PI / 2;
+        disc.position.set(z.x, 0.03, z.z);
+        worldGroup.add(disc);
+      });
+
+      // Castle pillars
+      const pillarMat = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.7 });
+      [[-14, -14], [14, -14], [-14, 14], [14, 14]].forEach(([px, pz]) => {
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.7, 9, 10), pillarMat);
+        pillar.position.set(px, 4.5, pz);
+        pillar.castShadow = true;
+        pillar.receiveShadow = true;
+        worldGroup.add(pillar);
+        obstacles.push({ x: px, z: pz, radius: 1.7 });
+      });
+
+      // Forest dead trees
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x291d18, roughness: 0.95 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x143622, roughness: 0.8 });
+      [[-82, -68], [-55, -72], [-85, -42], [-52, -40], [-68, -76]].forEach(([tx, tz]) => {
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.9, 6, 7), trunkMat);
+        trunk.position.set(tx, 3, tz);
+        trunk.castShadow = true;
+        worldGroup.add(trunk);
+        const crown = new THREE.Mesh(new THREE.ConeGeometry(3.2, 6, 7), leafMat);
+        crown.position.set(tx, 7.5, tz);
+        crown.castShadow = true;
+        worldGroup.add(crown);
+        obstacles.push({ x: tx, z: tz, radius: 1.0 });
+      });
+
+      // City ruins
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0x52525b, roughness: 0.85 });
+      [[56, -62], [80, -60], [58, -38], [80, -38]].forEach(([bx, bz]) => {
+        const box = new THREE.Mesh(new THREE.BoxGeometry(7, 5.5, 6), wallMat);
+        box.position.set(bx, 2.75, bz);
+        box.castShadow = true;
+        box.receiveShadow = true;
+        worldGroup.add(box);
+        obstacles.push({ x: bx, z: bz, radius: 4.2 });
+      });
+
+      // Lab glowing bio-vats
+      const vatMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.6, transparent: true, opacity: 0.85 });
+      [[-78, 52], [-52, 52], [-78, 74], [-52, 74]].forEach(([vx, vz]) => {
+        const vat = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 5, 12), vatMat);
+        vat.position.set(vx, 2.5, vz);
+        vat.castShadow = true;
+        worldGroup.add(vat);
+        obstacles.push({ x: vx, z: vz, radius: 1.6 });
+      });
+
+      // Arena obelisks
+      const arenaMat = new THREE.MeshStandardMaterial({ color: 0x450a0a, roughness: 0.6 });
+      [[54, 48], [82, 48], [54, 76], [82, 76]].forEach(([ax, az]) => {
+        const ob = new THREE.Mesh(new THREE.BoxGeometry(2.2, 7.5, 2.2), arenaMat);
+        ob.position.set(ax, 3.75, az);
+        ob.castShadow = true;
+        worldGroup.add(ob);
+        obstacles.push({ x: ax, z: az, radius: 1.6 });
+      });
+    }
+    buildWorld();
+
+    // ==================== 6. KING MODEL ====================
+    function createKingMesh() {
+      const root = new THREE.Group();
+      const armorMat = new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.75, roughness: 0.25 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.85, roughness: 0.2 });
+      const capeMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.7, side: THREE.DoubleSide });
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.35, 0.65), armorMat);
+      torso.position.y = 1.45;
+      torso.castShadow = true;
+      root.add(torso);
+
+      const sash = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.22, 0.7), goldMat);
+      sash.position.y = 1.85;
+      root.add(sash);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.62), armorMat);
+      head.position.y = 2.45;
+      head.castShadow = true;
+      root.add(head);
+
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.34, 0.28, 8), goldMat);
+      crown.position.y = 2.88;
+      root.add(crown);
+
+      const cape = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.65), capeMat);
+      cape.position.set(0, 1.35, -0.38);
+      cape.rotation.x = 0.18;
+      cape.castShadow = true;
+      root.add(cape);
+
+      const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.85, 0.42), armorMat);
+      leftLeg.position.set(-0.28, 0.42, 0);
+      leftLeg.castShadow = true;
+      root.add(leftLeg);
+
+      const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.85, 0.42), armorMat);
+      rightLeg.position.set(0.28, 0.42, 0);
+      rightLeg.castShadow = true;
+      root.add(rightLeg);
+
+      const gunGroup = new THREE.Group();
+      gunGroup.position.set(0.55, 1.5, 0.45);
+      const gunBody = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, 1.15), goldMat);
+      gunBody.position.z = 0.35;
+      gunBody.castShadow = true;
+      gunGroup.add(gunBody);
+      root.add(gunGroup);
+
+      return { root, leftLeg, rightLeg, gunGroup, gunBody };
+    }
+
+    const kingRig = createKingMesh();
+    scene.add(kingRig.root);
+
+    // Lock-on ring indicator on ground
+    const lockRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.1, 1.45, 28),
+      new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+    );
+    lockRing.rotation.x = -Math.PI / 2;
+    lockRing.visible = false;
+    scene.add(lockRing);
+
+    // ==================== 7. ZOMBIES, PROJECTILES & PARTICLES ====================
+    const zombies = [];
+    const projectiles = [];
+    const particles = [];
+    const worldUiLayer = document.getElementById('world-ui-layer');
+
+    function spawnZombie(typeKey, pos) {
+      const cfg = ZOMBIE_TYPES[typeKey] || ZOMBIE_TYPES.normal;
+      const waveMult = 1 + (state.wave - 1) * 0.14;
+      const maxHp = Math.round(cfg.hp * (typeKey === 'boss' ? 1 + (state.wave - 1) * 0.25 : waveMult));
+
+      const group = new THREE.Group();
+      const skinMat = new THREE.MeshStandardMaterial({ color: cfg.skinColor, roughness: 0.8 });
+      const clothMat = new THREE.MeshStandardMaterial({ color: cfg.clothColor, roughness: 0.9 });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: cfg.eyeColor });
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.3, 0.55), clothMat);
+      torso.position.y = 1.35;
+      torso.castShadow = true;
+      group.add(torso);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), skinMat);
+      head.position.y = 2.32;
+      head.castShadow = true;
+      group.add(head);
+
+      const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.08), eyeMat);
+      eyeL.position.set(-0.15, 2.36, 0.31);
+      group.add(eyeL);
+
+      const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.08), eyeMat);
+      eyeR.position.set(0.15, 2.36, 0.31);
+      group.add(eyeR);
+
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.95, 0.28), skinMat);
+      armL.position.set(-0.65, 1.45, 0.32);
+      armL.rotation.x = -1.1;
+      group.add(armL);
+
+      const armR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.95, 0.28), skinMat);
+      armR.position.set(0.65, 1.45, 0.32);
+      armR.rotation.x = -1.1;
+      group.add(armR);
+
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.8, 0.36), clothMat);
+      legL.position.set(-0.24, 0.4, 0);
+      group.add(legL);
+
+      const legR = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.8, 0.36), clothMat);
+      legR.position.set(0.24, 0.4, 0);
+      group.add(legR);
+
+      group.scale.setScalar(cfg.scale);
+      group.position.copy(pos);
+      scene.add(group);
+
+      // 2D HP bar element
+      const hpWrap = document.createElement('div');
+      hpWrap.className = 'floating-label w-16 h-1.5 bg-black/80 rounded-full overflow-hidden border border-white/15';
+      const hpFill = document.createElement('div');
+      hpFill.className = 'h-full bg-red-500 transition-all duration-100';
+      hpFill.style.width = '100%';
+      hpWrap.appendChild(hpFill);
+      worldUiLayer.appendChild(hpWrap);
+
+      zombies.push({
+        type: typeKey,
+        name: cfg.name,
+        hp: maxHp,
+        maxHp,
+        speed: cfg.speed,
+        damage: cfg.damage,
+        attackRange: cfg.attackRange * cfg.scale,
+        attackCooldown: cfg.attackCooldown,
+        attackTimer: 0,
+        scale: cfg.scale,
+        xp: cfg.xp,
+        coins: cfg.coins,
+        radarColor: cfg.radarColor,
+        walkPhase: Math.random() * Math.PI * 2,
+        group,
+        head,
+        legL,
+        legR,
+        hpWrap,
+        hpFill
+      });
+    }
+
+    function spawnFloatingText(worldPos, text, color = '#FDE047') {
+      const el = document.createElement('div');
+      el.className = 'floating-label font-bold text-xs sm:text-sm drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]';
+      el.style.color = color;
+      el.textContent = text;
+      worldUiLayer.appendChild(el);
+      particles.push({ type: 'text', el, pos: worldPos.clone(), vy: 2.2, life: 0.75 });
+    }
+
+    function spawnHitSparks(worldPos, colorHex, count = 6) {
+      const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+      for (let i = 0; i < count; i++) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), mat);
+        mesh.position.copy(worldPos);
+        scene.add(mesh);
+        const vel = new THREE.Vector3(
+          (Math.random() - 0.5) * 9,
+          Math.random() * 6 + 1.5,
+          (Math.random() - 0.5) * 9
+        );
+        particles.push({ type: 'spark', mesh, vel, life: 0.35 });
+      }
+    }
+
+    function spawnWave(waveNum) {
+      const baseCount = 6 + waveNum * 3;
+      const typesPool = ['normal', 'normal', 'runner', 'mutant', 'giant'];
+      for (let i = 0; i < baseCount; i++) {
+        const angle = (i / baseCount) * Math.PI * 2 + Math.random() * 0.4;
+        const dist = 18 + Math.random() * 16;
+        const sx = THREE.MathUtils.clamp(state.player.pos.x + Math.cos(angle) * dist, -105, 105);
+        const sz = THREE.MathUtils.clamp(state.player.pos.z + Math.sin(angle) * dist, -105, 105);
+        const zType = typesPool[Math.min(typesPool.length - 1, Math.floor(Math.random() * (2 + waveNum * 0.6)))];
+        spawnZombie(zType, new THREE.Vector3(sx, 0, sz));
+      }
+
+      // Boss every 3 waves or in Boss Arena
+      const bossBanner = document.getElementById('boss-banner');
+      if (waveNum % 3 === 0 || state.currentZone.id === 'arena') {
+        const bx = state.currentZone.id === 'arena' ? state.currentZone.x : state.player.pos.x + 16;
+        const bz = state.currentZone.id === 'arena' ? state.currentZone.z : state.player.pos.z - 16;
+        spawnZombie('boss', new THREE.Vector3(THREE.MathUtils.clamp(bx, -100, 100), 0, THREE.MathUtils.clamp(bz, -100, 100)));
+        bossBanner.classList.remove('hidden');
+      } else {
+        bossBanner.classList.add('hidden');
+      }
+
+      state.mission = {
+        text: `Purge Wave ${waveNum} Hostiles`,
+        current: 0,
+        target: zombies.length,
+        type: 'wave_kills'
+      };
+      showToast(`WAVE ${waveNum} — UNDEAD HORDE APPROACHING!`);
+    }
+
+    // ==================== 8. COMBAT & WEAPONS ====================
+    function currentWeapon() {
+      return WEAPONS[state.player.weaponIdx];
+    }
+
+    function selectWeapon(idx) {
+      if (idx < 0 || idx >= WEAPONS.length) return;
+      if (!WEAPONS[idx].unlocked) {
+        showToast(`${WEAPONS[idx].name} locked — open Armory [M]!`);
+        return;
+      }
+      if (state.player.weaponIdx === idx) return;
+      state.player.weaponIdx = idx;
+      state.player.reloading = false;
+      state.player.reloadTimer = 0;
+      kingRig.gunBody.material.color.setHex(WEAPONS[idx].color);
+      renderWeaponSlots();
+      updateHud();
+    }
+
+    function startReload() {
+      const w = currentWeapon();
+      const curAmmo = state.player.ammo[state.player.weaponIdx];
+      if (state.player.reloading || curAmmo >= w.magSize) return;
+      state.player.reloading = true;
+      state.player.reloadTimer = w.reloadTime;
+      sound.playReload();
+      updateHud();
+    }
+
+    function findBestTarget() {
+      let best = null;
+      let bestDist = state.player.detectRange;
+      for (const z of zombies) {
+        if (z.hp <= 0) continue;
+        const d = z.group.position.distanceTo(state.player.pos);
+        if (d < bestDist) {
+          bestDist = d;
+          best = z;
+        }
+      }
+      return best;
+    }
+
+    function fireWeapon() {
+      const p = state.player;
+      const w = currentWeapon();
+      if (p.reloading || p.fireCooldown > 0) return;
+
+      if (p.ammo[p.weaponIdx] <= 0) {
+        startReload();
+        return;
+      }
+
+      p.ammo[p.weaponIdx]--;
+      p.fireCooldown = w.fireRate;
+      sound.playGunshot(w.id);
+      state.cameraShake = Math.max(state.cameraShake, w.id === 'rail' || w.id === 'shotgun' ? 0.24 : 0.11);
+
+      // Compute aim direction (auto-lock assists if target nearby)
+      const origin = new THREE.Vector3(p.pos.x, p.pos.y + 1.55, p.pos.z);
+      let targetPos = state.aimWorldPoint.clone();
+      if (state.lockedEnemy && state.lockedEnemy.hp > 0) {
+        const headWorld = new THREE.Vector3();
+        state.lockedEnemy.head.getWorldPosition(headWorld);
+        targetPos.lerp(headWorld, 0.72);
+      }
+
+      const baseDir = targetPos.sub(origin).setY(0).normalize();
+      if (baseDir.lengthSq() < 0.001) {
+        baseDir.set(Math.sin(p.bodyYaw), 0, Math.cos(p.bodyYaw));
+      }
+      p.bodyYaw = Math.atan2(baseDir.x, baseDir.z);
+
+      const bulletMat = new THREE.MeshBasicMaterial({ color: w.color });
+      for (let i = 0; i < w.pellets; i++) {
+        const yawOffset = (Math.random() - 0.5) * w.spread;
+        const dir = baseDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yawOffset).normalize();
+
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.75), bulletMat);
+        mesh.position.copy(origin).addScaledVector(dir, 1.1);
+        mesh.lookAt(mesh.position.clone().add(dir));
+        scene.add(mesh);
+
+        projectiles.push({
+          mesh,
+          vel: dir.multiplyScalar(w.bulletSpeed),
+          damage: w.damage * p.damageMult,
+          headshotMult: w.headshotMult,
+          weaponId: w.id,
+          color: w.color,
+          life: 1.15
+        });
+      }
+
+      if (p.ammo[p.weaponIdx] <= 0) {
+        startReload();
+      }
+      updateHud();
+    }
+
+    // ==================== 9. PROGRESSION, TOASTS & UI ====================
+    function showToast(msg) {
+      const banner = document.getElementById('toast-banner');
+      const textEl = document.getElementById('toast-text');
+      textEl.textContent = msg;
+      banner.classList.remove('opacity-0');
+      banner.classList.add('opacity-100');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => {
+        banner.classList.remove('opacity-100');
+        banner.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function gainXp(amount) {
+      state.xp += amount;
+      while (state.xp >= state.xpToNext) {
+        state.xp -= state.xpToNext;
+        state.level++;
+        state.xpToNext = Math.round(state.xpToNext * 1.3);
+        state.player.maxHp += 20;
+        state.player.hp = state.player.maxHp;
+        state.player.damageMult += 0.08;
+        sound.playLevelUp();
+        showToast(`SOVEREIGN LEVEL ${state.level}! +20 MAX HP & +8% DMG`);
+      }
+    }
+
+    function renderWeaponSlots() {
+      const container = document.getElementById('hud-weapon-slots');
+      container.innerHTML = '';
+      WEAPONS.forEach((w, idx) => {
+        const active = idx === state.player.weaponIdx;
+        const btn = document.createElement('button');
+        btn.className = `px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[10px] sm:text-xs font-bold transition flex items-center gap-1 ${
+          active
+            ? 'bg-amber-400 text-zinc-950 shadow'
+            : w.unlocked
+            ? 'bg-zinc-900/90 text-zinc-200 hover:bg-zinc-800 border border-zinc-700'
+            : 'bg-zinc-950/60 text-zinc-600 border border-zinc-800/60'
+        }`;
+        btn.innerHTML = `<span class="opacity-70">${w.key}</span><span>${w.shortName}</span>${!w.unlocked ? ' 🔒' : ''}`;
+        btn.onclick = () => selectWeapon(idx);
+        container.appendChild(btn);
+      });
+    }
+
+    function updateHud() {
+      const p = state.player;
+      const w = currentWeapon();
+
+      document.getElementById('hud-level').textContent = state.level;
+      document.getElementById('hud-coins').textContent = state.coins;
+      document.getElementById('hud-kills').textContent = state.kills;
+      document.getElementById('hud-hp-text').textContent = `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`;
+      document.getElementById('hud-hp-bar').style.width = `${Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100))}%`;
+      document.getElementById('hud-stam-text').textContent = `${Math.round(p.stamina)}%`;
+      document.getElementById('hud-stam-bar').style.width = `${p.stamina}%`;
+      document.getElementById('hud-xp-text').textContent = `${state.xp} / ${state.xpToNext} XP`;
+      document.getElementById('hud-xp-bar').style.width = `${Math.min(100, (state.xp / state.xpToNext) * 100)}%`;
+
+      document.getElementById('hud-wave').textContent = state.wave;
+      document.getElementById('hud-wave-mob').textContent = state.wave;
+      document.getElementById('hud-zone').textContent = state.currentZone.name;
+      document.getElementById('hud-zone-mob').textContent = state.currentZone.name;
+      document.getElementById('hud-enemies-left').textContent = `Hostiles Remaining: ${zombies.length}`;
+      document.getElementById('hud-mission-text').textContent = `${state.mission.text} (${state.mission.current} / ${state.mission.target})`;
+
+      document.getElementById('hud-weapon-name').textContent = w.name;
+      document.getElementById('hud-ammo-cur').textContent = p.ammo[p.weaponIdx];
+      document.getElementById('hud-ammo-max').textContent = w.magSize;
+
+      const statusEl = document.getElementById('hud-reload-status');
+      const barEl = document.getElementById('hud-ammo-bar');
+      if (p.reloading) {
+        const pct = Math.max(0, Math.min(100, (1 - p.reloadTimer / w.reloadTime) * 100));
+        statusEl.textContent = 'RELOADING...';
+        statusEl.className = 'text-amber-300 font-bold';
+        barEl.style.width = `${pct}%`;
+      } else {
+        statusEl.textContent = p.ammo[p.weaponIdx] > 0 ? 'READY [R to Reload]' : 'EMPTY — RELOADING';
+        statusEl.className = 'text-zinc-400 font-semibold';
+        barEl.style.width = `${(p.ammo[p.weaponIdx] / w.magSize) * 100}%`;
+      }
+
+      // Lock-on box
+      const targetBox = document.getElementById('hud-target-box');
+      if (state.lockedEnemy && state.lockedEnemy.hp > 0) {
+        targetBox.style.opacity = '1';
+        document.getElementById('hud-target-name').textContent = state.lockedEnemy.name;
+        document.getElementById('hud-target-hp').textContent = `HP: ${Math.max(0, Math.ceil(state.lockedEnemy.hp))} / ${state.lockedEnemy.maxHp}`;
+      } else {
+        targetBox.style.opacity = '0';
+      }
+
+      // Boss HP bar
+      const boss = zombies.find(z => z.type === 'boss');
+      if (boss) {
+        document.getElementById('boss-banner').classList.remove('hidden');
+        document.getElementById('boss-name').textContent = boss.name;
+        document.getElementById('boss-hp-bar').style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+      } else {
+        document.getElementById('boss-banner').classList.add('hidden');
+      }
+    }
+
+    // ==================== 10. RADAR MINIMAP ====================
+    const minimapCanvas = document.getElementById('minimap-canvas');
+    const minimapCtx = minimapCanvas.getContext('2d');
+
+    function drawMinimap() {
+      const w = minimapCanvas.width;
+      const h = minimapCanvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const scale = 1.15;
+
+      minimapCtx.clearRect(0, 0, w, h);
+      minimapCtx.fillStyle = '#07090e';
+      minimapCtx.fillRect(0, 0, w, h);
+
+      // Zones on radar
+      ZONES.forEach(z => {
+        const zx = cx + (z.x - state.player.pos.x) * scale;
+        const zy = cy + (z.z - state.player.pos.z) * scale;
+        minimapCtx.beginPath();
+        minimapCtx.arc(zx, zy, z.radius * scale, 0, Math.PI * 2);
+        minimapCtx.strokeStyle = z.color;
+        minimapCtx.lineWidth = 1;
+        minimapCtx.stroke();
+      });
+
+      // Zombies
+      zombies.forEach(z => {
+        const zx = cx + (z.group.position.x - state.player.pos.x) * scale;
+        const zy = cy + (z.group.position.z - state.player.pos.z) * scale;
+        minimapCtx.beginPath();
+        minimapCtx.arc(zx, zy, z.type === 'boss' ? 4.5 : 2.5, 0, Math.PI * 2);
+        minimapCtx.fillStyle = z.radarColor;
+        minimapCtx.fill();
+      });
+
+      // Player arrow
+      minimapCtx.save();
+      minimapCtx.translate(cx, cy);
+      minimapCtx.rotate(-state.player.bodyYaw);
+      minimapCtx.beginPath();
+      minimapCtx.moveTo(0, -6);
+      minimapCtx.lineTo(4.5, 5);
+      minimapCtx.lineTo(-4.5, 5);
+      minimapCtx.closePath();
+      minimapCtx.fillStyle = '#FDE047';
+      minimapCtx.fill();
+      minimapCtx.restore();
+    }
+
+    // ==================== 11. ARMORY & MAP MODAL ====================
+    function openMapArmory() {
+      if (state.status !== 'PLAYING' && state.status !== 'PAUSED') return;
+      state.status = 'MODAL';
+      document.getElementById('pause-modal').classList.add('hidden');
+      document.getElementById('map-armory-modal').classList.remove('hidden');
+      renderMapArmory();
+    }
+
+    function closeMapArmory() {
+      document.getElementById('map-armory-modal').classList.add('hidden');
+      state.status = 'PLAYING';
+      updateHud();
+    }
+
+    function renderMapArmory() {
+      document.getElementById('modal-coins').textContent = state.coins;
+
+      // Zones
+      const zoneList = document.getElementById('zone-list');
+      zoneList.innerHTML = '';
+      ZONES.forEach(z => {
+        const isHere = state.currentZone.id === z.id;
+        const card = document.createElement('button');
+        card.className = `w-full text-left p-3 rounded-xl border transition ${
+          isHere ? 'bg-amber-500/15 border-amber-400' : 'bg-zinc-950/80 border-zinc-800 hover:border-amber-500/50'
+        }`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="font-royal font-bold text-xs sm:text-sm" style="color:${z.color}">${z.name}</span>
+            <span class="text-[10px] font-bold uppercase text-amber-300">${isHere ? 'CURRENT' : 'DEPLOY →'}</span>
+          </div>
+          <p class="text-[11px] text-zinc-400 mt-0.5">${z.desc}</p>
+        `;
+        card.onclick = () => {
+          state.player.pos.set(z.x, 0, z.z + 4);
+          state.currentZone = z;
+          closeMapArmory();
+          showToast(`DEPLOYED TO ${z.name}`);
+        };
+        zoneList.appendChild(card);
+      });
+
+      // Weapons
+      const wList = document.getElementById('armory-weapons-list');
+      wList.innerHTML = '';
+      WEAPONS.forEach((w, idx) => {
+        const equipped = state.player.weaponIdx === idx;
+        const card = document.createElement('div');
+        card.className = `p-3 rounded-xl border flex flex-col justify-between ${
+          equipped ? 'bg-amber-500/15 border-amber-400' : 'bg-zinc-950/80 border-zinc-800'
+        }`;
+        card.innerHTML = `
+          <div>
+            <div class="font-royal font-bold text-xs sm:text-sm text-white">${w.name}</div>
+            <div class="text-[11px] text-zinc-400 mt-0.5">${w.desc}</div>
+            <div class="text-[10px] text-amber-300/90 mt-1">DMG: ${w.damage} • MAG: ${w.magSize}</div>
+          </div>
+          <button class="mt-2.5 w-full py-1.5 rounded-lg text-xs font-bold transition ${
+            w.unlocked
+              ? equipped
+                ? 'bg-amber-400 text-zinc-950'
+                : 'bg-zinc-800 hover:bg-zinc-700 text-amber-300'
+              : state.coins >= w.cost
+              ? 'royal-btn'
+              : 'bg-zinc-900 text-zinc-600 cursor-not-allowed'
+          }"></button>
+        `;
+        const btn = card.querySelector('button');
+        if (w.unlocked) {
+          btn.textContent = equipped ? 'EQUIPPED' : 'EQUIP';
+          btn.onclick = () => {
+            selectWeapon(idx);
+            renderMapArmory();
+          };
+        } else {
+          btn.textContent = `UNLOCK — 👑 ${w.cost}`;
+          btn.disabled = state.coins < w.cost;
+          btn.onclick = () => {
+            if (state.coins >= w.cost) {
+              state.coins -= w.cost;
+              w.unlocked = true;
+              state.player.ammo[idx] = w.magSize;
+              selectWeapon(idx);
+              renderMapArmory();
+              showToast(`${w.name} UNLOCKED!`);
+            }
+          };
+        }
+        wList.appendChild(card);
+      });
+
+      // Upgrades
+      const uList = document.getElementById('armory-upgrades-list');
+      uList.innerHTML = '';
+      UPGRADES.forEach(u => {
+        const maxed = u.level >= u.maxLevel;
+        const card = document.createElement('div');
+        card.className = 'p-3 rounded-xl border bg-zinc-950/80 border-zinc-800 flex flex-col justify-between';
+        card.innerHTML = `
+          <div>
+            <div class="flex justify-between items-center">
+              <span class="font-bold text-xs sm:text-sm text-white">${u.name}</span>
+              <span class="text-[10px] font-bold text-amber-400">LV ${u.level}/${u.maxLevel}</span>
+            </div>
+            <div class="text-[11px] text-zinc-400 mt-0.5">${u.desc}</div>
+          </div>
+          <button class="mt-2.5 w-full py-1.5 rounded-lg text-xs font-bold transition ${
+            maxed ? 'bg-zinc-900 text-emerald-400' : state.coins >= u.cost ? 'royal-btn' : 'bg-zinc-900 text-zinc-600 cursor-not-allowed'
+          }">${maxed ? 'MAX LEVEL' : `UPGRADE — 👑 ${u.cost}`}</button>
+        `;
+        const btn = card.querySelector('button');
+        btn.disabled = maxed || state.coins < u.cost;
+        btn.onclick = () => {
+          if (maxed || state.coins < u.cost) return;
+          state.coins -= u.cost;
+          u.level++;
+          u.cost = Math.round(u.cost * 1.35);
+          if (u.id === 'hp') {
+            state.player.maxHp += 40;
+            state.player.hp = state.player.maxHp;
+          } else if (u.id === 'speed') {
+            state.player.baseSpeed *= 1.12;
+          } else if (u.id === 'damage') {
+            state.player.damageMult += 0.18;
+          } else if (u.id === 'radar') {
+            state.player.detectRange *= 1.25;
+          }
+          renderMapArmory();
+          updateHud();
+          showToast(`${u.name} UPGRADED!`);
+        };
+        uList.appendChild(card);
+      });
+    }
+
+    // ==================== 12. CONTROLS (KEYBOARD, MOUSE & TOUCH) ====================
+    window.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      state.keys[k] = true;
+
+      if (state.status === 'PLAYING') {
+        if (k === 'r') startReload();
+        if (k === 'm') openMapArmory();
+        if (k === 'escape') {
+          state.status = 'PAUSED';
+          document.getElementById('pause-modal').classList.remove('hidden');
+        }
+        const num = parseInt(k, 10);
+        if (num >= 1 && num <= WEAPONS.length) selectWeapon(num - 1);
+      } else if (state.status === 'MODAL' && (k === 'm' || k === 'escape')) {
+        closeMapArmory();
+      } else if (state.status === 'PAUSED' && k === 'escape') {
+        resumeGame();
+      }
+    });
+
+    window.addEventListener('keyup', e => {
+      state.keys[e.key.toLowerCase()] = false;
+    });
+
+    const raycaster = new THREE.Raycaster();
+    const aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.2);
+
+    function updateAimFromClientXY(clientX, clientY) {
+      state.mouseNDC.x = (clientX / window.innerWidth) * 2 - 1;
+      state.mouseNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(state.mouseNDC, camera);
+      const hit = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(aimPlane, hit)) {
+        state.aimWorldPoint.copy(hit);
+      }
+    }
+
+    canvas.addEventListener('mousemove', e => {
+      updateAimFromClientXY(e.clientX, e.clientY);
+    });
+
+    canvas.addEventListener('mousedown', e => {
+      if (e.button === 0 && state.status === 'PLAYING') {
+        sound.init();
+        updateAimFromClientXY(e.clientX, e.clientY);
+        state.mouseDown = true;
+      }
+    });
+
+    window.addEventListener('mouseup', e => {
+      if (e.button === 0) state.mouseDown = false;
+    });
+
+    // Touch aiming on canvas (when not using joystick)
+    canvas.addEventListener('touchstart', e => {
+      if (state.status !== 'PLAYING') return;
+      sound.init();
+      const t = e.touches[0];
+      if (t) updateAimFromClientXY(t.clientX, t.clientY);
+    }, { passive: true });
+
+    canvas.addEventListener('touchmove', e => {
+      if (state.status !== 'PLAYING') return;
+      const t = e.touches[0];
+      if (t) updateAimFromClientXY(t.clientX, t.clientY);
+    }, { passive: true });
+
+    // Virtual Joystick
+    const joyBase = document.getElementById('joystick-base');
+    const joyKnob = document.getElementById('joystick-knob');
+    let joyTouchId = null;
+    const maxJoyRadius = 36;
+
+    function resetJoystick() {
+      joyTouchId = null;
+      state.joystickVec.x = 0;
+      state.joystickVec.y = 0;
+      joyKnob.style.transform = 'translate(0px, 0px)';
+    }
+
+    joyBase.addEventListener('touchstart', e => {
+      e.stopPropagation();
+      sound.init();
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+    }, { passive: false });
+
+    joyBase.addEventListener('touchmove', e => {
+      e.stopPropagation();
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) {
+          const rect = joyBase.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          let dx = t.clientX - cx;
+          let dy = t.clientY - cy;
+          const dist = Math.hypot(dx, dy);
+          if (dist > maxJoyRadius) {
+            dx = (dx / dist) * maxJoyRadius;
+            dy = (dy / dist) * maxJoyRadius;
+          }
+          joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+          state.joystickVec.x = dx / maxJoyRadius;
+          state.joystickVec.y = dy / maxJoyRadius;
+        }
+      }
+    }, { passive: false });
+
+    joyBase.addEventListener('touchend', e => {
+      e.stopPropagation();
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) resetJoystick();
+      }
+    });
+    joyBase.addEventListener('touchcancel', resetJoystick);
+
+    // Mobile action buttons
+    const mobFire = document.getElementById('mob-fire');
+    mobFire.addEventListener('touchstart', e => { e.stopPropagation(); sound.init(); state.mobileFiring = true; }, { passive: false });
+    mobFire.addEventListener('touchend', e => { e.stopPropagation(); state.mobileFiring = false; });
+    mobFire.addEventListener('touchcancel', () => { state.mobileFiring = false; });
+
+    const mobSprint = document.getElementById('mob-sprint');
+    mobSprint.addEventListener('touchstart', e => { e.stopPropagation(); state.mobileSprinting = true; }, { passive: false });
+    mobSprint.addEventListener('touchend', e => { e.stopPropagation(); state.mobileSprinting = false; });
+
+    document.getElementById('mob-jump').addEventListener('click', () => {
+      if (state.status === 'PLAYING' && state.player.onGround) {
+        state.player.vel.y = 10.5;
+        state.player.onGround = false;
+      }
+    });
+
+    document.getElementById('mob-reload').addEventListener('click', () => {
+      if (state.status === 'PLAYING') startReload();
+    });
+
+    // Modal & Menu Buttons
+    function startGame() {
+      sound.init();
+      document.getElementById('start-screen').classList.add('hidden');
+      document.getElementById('gameover-modal').classList.add('hidden');
+      document.getElementById('pause-modal').classList.add('hidden');
+      document.getElementById('hud').classList.remove('hidden');
+      state.status = 'PLAYING';
+      renderWeaponSlots();
+      if (zombies.length === 0) spawnWave(state.wave);
+      updateHud();
+    }
+
+    function resumeGame() {
+      document.getElementById('pause-modal').classList.add('hidden');
+      state.status = 'PLAYING';
+      updateHud();
+    }
+
+    function restartCampaign() {
+      zombies.forEach(z => { scene.remove(z.group); z.hpWrap.remove(); });
+      zombies.length = 0;
+      projectiles.forEach(pr => scene.remove(pr.mesh));
+      projectiles.length = 0;
+
+      WEAPONS.forEach((w, i) => { w.unlocked = i === 0; });
+      UPGRADES.forEach((u, i) => { u.level = 1; u.cost = [100, 120, 140, 110][i]; });
+
+      state.wave = 1;
+      state.kills = 0;
+      state.headshots = 0;
+      state.coins = 1500;
+      state.xp = 0;
+      state.xpToNext = 100;
+      state.level = 1;
+      state.currentZone = ZONES[0];
+      state.player.pos.set(0, 0, 8);
+      state.player.vel.set(0, 0, 0);
+      state.player.maxHp = 160;
+      state.player.hp = 160;
+      state.player.stamina = 100;
+      state.player.baseSpeed = 9.5;
+      state.player.damageMult = 1.0;
+      state.player.detectRange = 38;
+      state.player.weaponIdx = 0;
+      state.player.ammo = WEAPONS.map(w => w.magSize);
+      state.player.reloading = false;
+
+      kingRig.gunBody.material.color.setHex(WEAPONS[0].color);
+      startGame();
+    }
+
+    document.getElementById('btn-start-game').addEventListener('click', startGame);
+    document.getElementById('btn-open-map').addEventListener('click', openMapArmory);
+    document.getElementById('btn-close-modal').addEventListener('click', closeMapArmory);
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      if (state.status === 'PLAYING') {
+        state.status = 'PAUSED';
+        document.getElementById('pause-modal').classList.remove('hidden');
+      }
+    });
+    document.getElementById('btn-resume').addEventListener('click', resumeGame);
+    document.getElementById('btn-pause-armory').addEventListener('click', openMapArmory);
+    document.getElementById('btn-restart-pause').addEventListener('click', restartCampaign);
+    document.getElementById('btn-play-again').addEventListener('click', restartCampaign);
+
+    document.getElementById('btn-audio-toggle').addEventListener('click', e => {
+      sound.init();
+      const muted = sound.toggleMute();
+      e.currentTarget.textContent = muted ? '🔇' : '🔊';
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ==================== 13. MAIN SIMULATION LOOP ====================
+    let lastTime = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      state.screenTime += dt;
+
+      if (state.status === 'PLAYING') {
+        const p = state.player;
+
+        // Movement input (WASD / Arrows + Mobile Joystick)
+        let moveX = state.joystickVec.x;
+        let moveZ = state.joystickVec.y;
+        if (state.keys['w'] || state.keys['arrowup']) moveZ -= 1;
+        if (state.keys['s'] || state.keys['arrowdown']) moveZ += 1;
+        if (state.keys['a'] || state.keys['arrowleft']) moveX -= 1;
+        if (state.keys['d'] || state.keys['arrowright']) moveX += 1;
+
+        const len = Math.hypot(moveX, moveZ);
+        if (len > 1) {
+          moveX /= len;
+          moveZ /= len;
+        }
+
+        const wantsSprint = (state.keys['shift'] || state.mobileSprinting) && len > 0.1 && p.stamina > 5;
+        if (wantsSprint) {
+          p.stamina = Math.max(0, p.stamina - 28 * dt);
+        } else {
+          p.stamina = Math.min(p.maxStamina, p.stamina + 18 * dt);
+        }
+
+        if ((state.keys[' ']) && p.onGround) {
+          p.vel.y = 10.5;
+          p.onGround = false;
+        }
+
+        const speed = p.baseSpeed * (wantsSprint ? 1.45 : 1.0);
+        p.pos.x += moveX * speed * dt;
+        p.pos.z += moveZ * speed * dt;
+
+        // Gravity & jump
+        p.vel.y -= 26 * dt;
+        p.pos.y += p.vel.y * dt;
+        if (p.pos.y <= 0) {
+          p.pos.y = 0;
+          p.vel.y = 0;
+          p.onGround = true;
+        }
+
+        // World boundary & obstacle collision
+        p.pos.x = THREE.MathUtils.clamp(p.pos.x, -115, 115);
+        p.pos.z = THREE.MathUtils.clamp(p.pos.z, -115, 115);
+        for (const ob of obstacles) {
+          const dx = p.pos.x - ob.x;
+          const dz = p.pos.z - ob.z;
+          const dist = Math.hypot(dx, dz);
+          const minDist = ob.radius + 0.7;
+          if (dist < minDist && dist > 0.001) {
+            p.pos.x = ob.x + (dx / dist) * minDist;
+            p.pos.z = ob.z + (dz / dist) * minDist;
+          }
+        }
+
+        // Current zone detection
+        for (const z of ZONES) {
+          if (Math.hypot(p.pos.x - z.x, p.pos.z - z.z) <= z.radius + 6) {
+            state.currentZone = z;
+            break;
+          }
+        }
+
+        // Auto-lock nearest zombie
+        state.lockedEnemy = findBestTarget();
+        if (state.lockedEnemy) {
+          lockRing.visible = true;
+          lockRing.position.set(state.lockedEnemy.group.position.x, 0.08, state.lockedEnemy.group.position.z);
+          lockRing.rotation.z = state.screenTime * 2.5;
+        } else {
+          lockRing.visible = false;
+        }
+
+        // Face aim or locked target
+        if (!state.mouseDown && !state.mobileFiring) {
+          if (state.lockedEnemy) {
+            const dx = state.lockedEnemy.group.position.x - p.pos.x;
+            const dz = state.lockedEnemy.group.position.z - p.pos.z;
+            p.bodyYaw = Math.atan2(dx, dz);
+          } else if (len > 0.1) {
+            p.bodyYaw = Math.atan2(moveX, moveZ);
+          }
+        }
+
+        // Leg animation
+        if (len > 0.1) {
+          p.walkCycle += dt * (wantsSprint ? 15 : 10);
+          kingRig.leftLeg.rotation.x = Math.sin(p.walkCycle) * 0.65;
+          kingRig.rightLeg.rotation.x = -Math.sin(p.walkCycle) * 0.65;
+        } else {
+          kingRig.leftLeg.rotation.x = 0;
+          kingRig.rightLeg.rotation.x = 0;
+        }
+
+        kingRig.root.position.copy(p.pos);
+        kingRig.root.rotation.y = p.bodyYaw;
+
+        // Reload & fire cooldowns
+        if (p.fireCooldown > 0) p.fireCooldown -= dt;
+        if (p.invulnTimer > 0) p.invulnTimer -= dt;
+        if (p.reloading) {
+          p.reloadTimer -= dt;
+          if (p.reloadTimer <= 0) {
+            p.reloading = false;
+            p.ammo[p.weaponIdx] = currentWeapon().magSize;
+          }
+        }
+
+        if (state.mouseDown || state.mobileFiring) {
+          fireWeapon();
+        }
+
+        // Update projectiles
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const pr = projectiles[i];
+          pr.life -= dt;
+          pr.mesh.position.addScaledVector(pr.vel, dt);
+
+          let hitSomething = false;
+          for (let j = zombies.length - 1; j >= 0; j--) {
+            const z = zombies[j];
+            const zPos = z.group.position;
+            const horizDist = Math.hypot(pr.mesh.position.x - zPos.x, pr.mesh.position.z - zPos.z);
+            const hitRadius = 1.05 * z.scale;
+
+            if (horizDist < hitRadius && pr.mesh.position.y >= 0 && pr.mesh.position.y <= 3.1 * z.scale) {
+              const headWorld = new THREE.Vector3();
+              z.head.getWorldPosition(headWorld);
+              const isHeadshot = pr.mesh.position.distanceTo(headWorld) < 0.75 * z.scale;
+              const dmg = Math.round(pr.damage * (isHeadshot ? pr.headshotMult : 1));
+
+              z.hp -= dmg;
+              sound.playHit(isHeadshot);
+              spawnHitSparks(pr.mesh.position, isHeadshot ? 0xfde047 : pr.color, isHeadshot ? 9 : 5);
+              spawnFloatingText(
+                new THREE.Vector3(zPos.x, 2.8 * z.scale, zPos.z),
+                isHeadshot ? `★ ${dmg}!` : `${dmg}`,
+                isHeadshot ? '#FDE047' : '#FFFFFF'
+              );
+
+              if (isHeadshot) state.headshots++;
+
+              if (z.hp <= 0) {
+                state.kills++;
+                state.coins += z.coins;
+                gainXp(z.xp);
+                if (state.mission.type === 'wave_kills') {
+                  state.mission.current++;
+                }
+                spawnHitSparks(new THREE.Vector3(zPos.x, 1.4, zPos.z), 0xdc2626, 12);
+                scene.remove(z.group);
+                z.hpWrap.remove();
+                zombies.splice(j, 1);
+              }
+
+              if (pr.weaponId !== 'rail') {
+                hitSomething = true;
+                break;
+              }
+            }
+          }
+
+          if (hitSomething || pr.life <= 0) {
+            scene.remove(pr.mesh);
+            projectiles.splice(i, 1);
+          }
+        }
+
+        // Update zombies
+        const vignette = document.getElementById('damage-vignette');
+        for (const z of zombies) {
+          const zPos = z.group.position;
+          const dx = p.pos.x - zPos.x;
+          const dz = p.pos.z - zPos.z;
+          const dist = Math.hypot(dx, dz);
+
+          if (dist > 0.01) {
+            z.group.rotation.y = Math.atan2(dx, dz);
+          }
+
+          if (dist > z.attackRange) {
+            const chillMult = z.hp < z.maxHp * 0.65 ? 0.85 : 1.0;
+            zPos.x += (dx / dist) * z.speed * chillMult * dt;
+            zPos.z += (dz / dist) * z.speed * chillMult * dt;
+            z.walkPhase += dt * z.speed * 1.8;
+            z.legL.rotation.x = Math.sin(z.walkPhase) * 0.6;
+            z.legR.rotation.x = -Math.sin(z.walkPhase) * 0.6;
+          } else {
+            z.attackTimer -= dt;
+            if (z.attackTimer <= 0) {
+              z.attackTimer = z.attackCooldown;
+              if (p.invulnTimer <= 0) {
+                p.hp -= z.damage;
+                p.invulnTimer = 0.45;
+                state.cameraShake = Math.max(state.cameraShake, 0.35);
+                sound.playPlayerHurt();
+                vignette.classList.add('damage-flash');
+                setTimeout(() => vignette.classList.remove('damage-flash'), 200);
+                spawnFloatingText(new THREE.Vector3(p.pos.x, 2.6, p.pos.z), `-${z.damage}`, '#EF4444');
+
+                if (p.hp <= 0) {
+                  state.status = 'GAMEOVER';
+                  document.getElementById('go-wave').textContent = state.wave;
+                  document.getElementById('go-kills').textContent = state.kills;
+                  document.getElementById('go-headshots').textContent = state.headshots;
+                  document.getElementById('go-level').textContent = state.level;
+                  document.getElementById('gameover-modal').classList.remove('hidden');
+                }
+              }
+            }
+          }
+
+          // Project 2D health bar above zombie
+          const topWorld = new THREE.Vector3(zPos.x, 3.15 * z.scale, zPos.z);
+          topWorld.project(camera);
+          if (topWorld.z < 1) {
+            const sx = (topWorld.x * 0.5 + 0.5) * window.innerWidth;
+            const sy = (-topWorld.y * 0.5 + 0.5) * window.innerHeight;
+            z.hpWrap.style.display = 'block';
+            z.hpWrap.style.left = `${sx}px`;
+            z.hpWrap.style.top = `${sy}px`;
+            z.hpFill.style.width = `${Math.max(0, (z.hp / z.maxHp) * 100)}%`;
+          } else {
+            z.hpWrap.style.display = 'none';
+          }
+        }
+
+        // Next wave check
+        if (zombies.length === 0 && state.status === 'PLAYING') {
+          state.wave++;
+          state.coins += 100 + state.wave * 25;
+          spawnWave(state.wave);
+        }
+
+        updateHud();
+        drawMinimap();
+      }
+
+      // Update floating texts & sparks
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.life -= dt;
+        if (pt.type === 'text') {
+          pt.pos.y += pt.vy * dt;
+          const proj = pt.pos.clone().project(camera);
+          if (proj.z < 1) {
+            pt.el.style.left = `${(proj.x * 0.5 + 0.5) * window.innerWidth}px`;
+            pt.el.style.top = `${(-proj.y * 0.5 + 0.5) * window.innerHeight}px`;
+            pt.el.style.opacity = `${Math.max(0, pt.life / 0.75)}`;
+          }
+          if (pt.life <= 0) {
+            pt.el.remove();
+            particles.splice(i, 1);
+          }
+        } else {
+          pt.mesh.position.addScaledVector(pt.vel, dt);
+          pt.vel.y -= 18 * dt;
+          if (pt.life <= 0) {
+            scene.remove(pt.mesh);
+            particles.splice(i, 1);
+          }
+        }
+      }
+
+      // Camera follow + subtle shake
+      const desiredCam = state.player.pos.clone().add(cameraOffset);
+      if (state.cameraShake > 0) {
+        desiredCam.x += (Math.random() - 0.5) * state.cameraShake * 2;
+        desiredCam.y += (Math.random() - 0.5) * state.cameraShake * 2;
+        state.cameraShake = Math.max(0, state.cameraShake - dt * 1.4);
+      }
+      camera.position.lerp(desiredCam, 1 - Math.exp(-8 * dt));
+      camera.lookAt(state.player.pos.x, state.player.pos.y + 1.4, state.player.pos.z);
+
+      dirLight.position.set(state.player.pos.x + 28, 48, state.player.pos.z + 24);
+      dirLight.target.position.copy(state.player.pos);
+      dirLight.target.updateMatrixWorld();
+
+      renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
